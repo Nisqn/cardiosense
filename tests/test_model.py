@@ -5,7 +5,7 @@ Run from the repo root with:  pytest
 import numpy as np
 import pandas as pd
 
-from cardiosense.model import META, feature_columns, make_model, predict
+from cardiosense.model import META, feature_columns, make_model, normalize_per_record, predict
 
 
 def fake_beats(n=600, seed=0):
@@ -32,3 +32,12 @@ def test_model_learns_simple_rules():
     pred, proba = predict(model, features, test)
     assert (pred == test.aami).mean() > 0.95
     assert np.allclose(proba.sum(axis=1), 1)        # probabilities add up to 1
+
+
+def test_normalisation_is_per_patient_and_skips_rr():
+    df = pd.DataFrame({"record": ["a", "a", "a", "b", "b", "b"],
+                       "qrs_width": [0.10, 0.10, 0.20, 0.04, 0.04, 0.08],
+                       "pre_rr_vs_local": [1.0, 1.0, 0.7, 1.0, 1.0, 0.7]})
+    out = normalize_per_record(df, ["qrs_width", "pre_rr_vs_local"])
+    assert np.allclose(out.qrs_width, [0, 0, 0.10, 0, 0, 0.04])
+    assert out.pre_rr_vs_local.equals(df.pre_rr_vs_local)
