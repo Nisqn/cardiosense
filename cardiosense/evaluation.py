@@ -14,13 +14,15 @@ from dataclasses import dataclass
 
 import numpy as np
 
+# Annotation symbols that are real heartbeats. Everything else in MIT-BIH
+# ("+" rhythm change, "~" noise, "|" artifact, "x" blocked P wave, ...) is not a beat.
 BEAT_SYMBOLS = set("NLRBAaJSVrFejnE/fQ?")
 
 TOLERANCE_S = 0.15
 
 
 def beat_annotations(samples: np.ndarray, symbols: np.ndarray) -> np.ndarray:
-    """annotations that are heartbeats"""
+    """Keep only the annotations that are heartbeats."""
     keep = np.array([s in BEAT_SYMBOLS for s in symbols], dtype=bool)
     return samples[keep]
 
@@ -30,7 +32,7 @@ class MatchResult:
     tp: int
     fp: int
     fn: int
-    tp_idx: np.ndarray   
+    tp_idx: np.ndarray   # sample positions of each category, for plotting
     fp_idx: np.ndarray
     fn_idx: np.ndarray
 
@@ -43,27 +45,47 @@ class MatchResult:
         return self.tp / (self.tp + self.fp) if self.tp + self.fp else float("nan")
 
 
-def match_beats(detected: np.ndarray, reference: np.ndarray, fs: float,
-                tolerance_s: float = TOLERANCE_S) -> MatchResult:
-    detected = np.sort(detected)
-    tol = tolerance_s * fs
+def _pair(detected: np.ndarray, reference: np.ndarray, tol: float) -> list[tuple[int, int]]:
+    """Greedy pairing: (index in detected, index in reference) for each match.
+    `detected` must be sorted."""
     used = np.zeros(len(detected), dtype=bool)
-    tp_idx, fn_idx = [], []
-
-    for r in np.sort(reference):
-        i = np.searchsorted(detected, r)           
+    pairs = []
+    for k in np.argsort(reference):
+        r = reference[k]
+        i = np.searchsorted(detected, r)
         best, best_dist = None, tol + 1
-        for j in (i - 1, i):                       
+        for j in (i - 1, i):
             if 0 <= j < len(detected) and not used[j]:
                 d = abs(detected[j] - r)
                 if d <= tol and d < best_dist:
                     best, best_dist = j, d
-        if best is None:
-            fn_idx.append(r)
-        else:
+        if best is not None:
             used[best] = True
-            tp_idx.append(detected[best])
+            pairs.append((best, k))
+    return pairs
 
-    fp_idx = detected[~used]
-    return MatchResult(len(tp_idx), len(fp_idx), len(fn_idx),
-                       np.array(tp_idx, dtype=int), fp_idx, np.array(fn_idx, dtype=int))
+
+def match_beats(detected: np.ndarray, reference: np.ndarray, fs: float,
+                tolerance_s: float = TOLERANCE_S) -> MatchResult:
+    """Pair each reference beat with the nearest unused detection within tolerance."""
+    detected, reference = np.sort(detected), np.asarray(reference)
+    pairs = _pair(detected, reference, tolerance_s * fs)
+    det_used = np.zeros(len(detected), dtype=bool)
+    ref_used = np.zeros(len(reference), dtype=bool)
+    for j, k in pairs:
+        det_used[j], ref_used[k] = True, True
+    return MatchResult(len(pairs), int((~det_used).sum()), int((~ref_used).sum()),
+                       np.sort(detected[det_used]).astype(int), detected[~det_used],
+                       np.sort(reference[~ref_used]).astype(int))
+
+
+def label_detections(detected: np.ndarray, reference: np.ndarray, labels: np.ndarray,
+                     fs: float, tolerance_s: float = TOLERANCE_S) -> np.ndarray:
+    """Give each detected beat the label of the reference beat it matches,
+    or None if it matches no reference beat (a false detection)."""
+    detected = np.asarray(detected)
+    order = np.argsort(detected)
+    out = np.full(len(detected), None, dtype=object)
+    for j, k in _pair(detected[order], np.asarray(reference), tolerance_s * fs):
+        out[order[j]] = labels[k]
+    return out
