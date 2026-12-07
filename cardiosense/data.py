@@ -15,7 +15,6 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data" / "mitdb"
 
 @dataclass
 class ECGRecord:
-    """One recording: the signal of one lead plus the cardiologists' labels."""
     record_id: str
     signal: np.ndarray        # voltage in mV, one value per sample
     fs: int                   # sampling frequency in Hz (360 for MIT-BIH)
@@ -29,11 +28,11 @@ class ECGRecord:
         return np.arange(len(self.signal)) / self.fs
 
 
-def load_record(record_id: str, lead: int = 0) -> ECGRecord:
-    """Load one MIT-BIH record. lead=0 is MLII in almost every record."""
+def load_record(record_id: str, lead: str = "MLII") -> ECGRecord:
     path = str(DATA_DIR / record_id)
     rec = wfdb.rdrecord(path)
     ann = wfdb.rdann(path, "atr")
+    lead = rec.sig_name.index(lead) if lead in rec.sig_name else 0
     return ECGRecord(
         record_id=record_id,
         signal=rec.p_signal[:, lead],
