@@ -15,8 +15,6 @@ import numpy as np
 import pandas as pd
 
 # ---------------------------------------------------------------- labels
-# MIT-BIH symbol -> AAMI class (ANSI/AAMI EC57). These 5 classes are what
-# papers report results on.
 AAMI = {
     "N": "N", "L": "N", "R": "N", "e": "N", "j": "N",   # normal-like
     "A": "S", "a": "S", "J": "S", "S": "S",             # supraventricular ectopic
@@ -26,8 +24,6 @@ AAMI = {
 }
 
 # ---------------------------------------------------------------- patient split
-# de Chazal et al. (2004): train on DS1, test on DS2. No patient is in both,
-# so the test measures how well the model works on people it has never seen.
 DS1 = ["101", "106", "108", "109", "112", "114", "115", "116", "118", "119",
        "122", "124", "201", "203", "205", "207", "208", "209", "215", "220",
        "223", "230"]
@@ -38,23 +34,16 @@ DS2 = ["100", "103", "105", "111", "113", "117", "121", "123", "200", "202",
 PACED = ["102", "104", "107", "217"]
 
 # ---------------------------------------------------------------- windows (s)
-BEFORE_S, AFTER_S = 0.25, 0.45          # the part of the signal one beat covers
-BASELINE_S = (-0.25, -0.10)             # flat stretch before the QRS (PR segment)
-QRS_S = (-0.15, 0.15)                   # where the QRS can be
-T_S = (0.15, 0.45)                      # where the T wave can be
+BEFORE_S, AFTER_S = 0.25, 0.45         
+BASELINE_S = (-0.25, -0.10)             
+QRS_S = (-0.15, 0.15)                  
+T_S = (0.15, 0.45)                   
 QRS_SAMPLE_OFFSETS_S = np.round(np.arange(-0.08, 0.081, 0.02), 3)   # 9 points
 T_SAMPLE_OFFSETS_S = np.round(np.arange(0.15, 0.451, 0.05), 3)      # 7 points
-LOCAL_BEATS = 10                        # beats used for the local average RR
+LOCAL_BEATS = 10                        
 
 
 def qrs_width(dev: np.ndarray, fs: float, fraction: float = 0.25) -> float:
-    """Width in seconds of the part of the QRS window where the signal is
-    more than `fraction` of its largest deflection away from the baseline.
-
-    This is a simple width measure, not the clinical QRS duration (which runs
-    from QRS onset to offset and is about 80-100 ms for a normal beat). It reads
-    smaller, but it grows in the same way for wide beats, which is what matters.
-    """
     above = np.flatnonzero(np.abs(dev) > fraction * np.max(np.abs(dev)))
     return (above[-1] - above[0] + 1) / fs if len(above) else 0.0
 
@@ -67,9 +56,9 @@ def extract_features(ecg: np.ndarray, fs: float, r_peaks: np.ndarray) -> pd.Data
     """
     r = np.asarray(r_peaks)
     n = len(r)
-    s = lambda sec: int(round(sec * fs))         # seconds -> samples
+    s = lambda sec: int(round(sec * fs))         
 
-    rr = np.diff(r) / fs                          # rr[i] = time from beat i to beat i+1
+    rr = np.diff(r) / fs                          # time from beat i to beat i+1
     pre_rr = np.full(n, np.nan)
     post_rr = np.full(n, np.nan)
     pre_rr[1:] = rr

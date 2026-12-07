@@ -1,12 +1,4 @@
 """CardioSense - Step 2: band-pass filter a record and show what changed.
-
-Run from the repo root:
-    python -m scripts.filter_demo            (record 105, a noisy one)
-    python -m scripts.filter_demo 100        (any other record)
-
-Saves two figures in figures/:
-    filter_response.png        what the filter does to each frequency
-    filter_demo_<record>.png   raw vs filtered signal + spectrum before/after
 """
 import sys
 from pathlib import Path

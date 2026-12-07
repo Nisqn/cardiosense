@@ -24,7 +24,7 @@ ORDER = 4
 
 def bandpass_sos(fs: float, low: float = LOW_HZ, high: float = HIGH_HZ,
                  order: int = ORDER) -> np.ndarray:
-    """Design the Butterworth band-pass filter and return its SOS coefficients."""
+    """Design the Butterworth band-pass """
     return sps.butter(order, [low, high], btype="bandpass", fs=fs, output="sos")
 
 

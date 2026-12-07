@@ -1,7 +1,4 @@
-"""Checks that the band-pass filter keeps what it should and removes what it should.
-
-Run from the repo root with:  pytest
-"""
+"""Checks the band-pass filter"""
 import numpy as np
 
 from cardiosense.filters import bandpass
@@ -11,12 +8,11 @@ t = np.arange(0, 20, 1 / FS)            # 20 s of samples
 
 
 def gain(freq_hz: float) -> float:
-    """Pass a pure sine through the filter and return output/input amplitude."""
+
     x = np.sin(2 * np.pi * freq_hz * t)
     y = bandpass(x, FS)
     mid = slice(len(t) // 4, 3 * len(t) // 4)   # ignore start/end transients
     return np.std(y[mid]) / np.std(x[mid])
-
 
 def test_passband_kept():
     for f in (1, 5, 10, 20):             # heart-relevant frequencies

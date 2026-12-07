@@ -1,4 +1,4 @@
-"""R-peak detection with the Pan-Tompkins algorithm (Pan & Tompkins, 1985).
+"""R-peak detection with the Pan-Tompkins algorithm 
 
 Idea: turn the ECG into a signal that is large only during QRS complexes,
 then find the peaks of that signal with a threshold that adapts over time.
@@ -22,30 +22,29 @@ SEARCH_AFTER_S = 0.075  # ... to 75 ms after each detection for the R peak
 
 
 def qrs_enhance(ecg: np.ndarray, fs: float) -> tuple[np.ndarray, np.ndarray]:
-    """Steps 1-4. Returns (derivative, integrated signal)."""
+    """Steps 1-4"""
     sos = sps.butter(2, [5, 15], btype="bandpass", fs=fs, output="sos")
-    x = sps.sosfiltfilt(sos, ecg)                       # 1. QRS band
-    deriv = np.gradient(x)                              # 2. slope
-    squared = deriv ** 2                                # 3. square
+    x = sps.sosfiltfilt(sos, ecg)                       
+    deriv = np.gradient(x)                              
+    squared = deriv ** 2                                
     w = int(MWI_WINDOW_S * fs)
-    mwi = np.convolve(squared, np.ones(w) / w, mode="same")  # 4. moving average
+    mwi = np.convolve(squared, np.ones(w) / w, mode="same")  
     return deriv, mwi
 
 
 def pan_tompkins(ecg: np.ndarray, fs: float) -> np.ndarray:
-    """Return the sample index of every detected R peak."""
+    """Return the sample index of every detected R peak"""
     deriv, mwi = qrs_enhance(ecg, fs)
     refractory = int(REFRACTORY_S * fs)
     t_window = int(T_WAVE_WINDOW_S * fs)
     w = int(MWI_WINDOW_S * fs)
 
-    # Candidate bumps: every local maximum at least 200 ms apart
     candidates, _ = sps.find_peaks(mwi, distance=refractory)
 
-    # Learning phase: first 2 s give a starting guess of signal and noise level
+    # Learning phase
     start = mwi[: int(2 * fs)]
-    spk = 0.25 * start.max()        # running estimate of a QRS bump's height
-    npk = 0.5 * start.mean()        # running estimate of a noise bump's height
+    spk = 0.25 * start.max()        # QRS bump's height
+    npk = 0.5 * start.mean()        #noise bump's height
 
     def threshold():
         return npk + 0.25 * (spk - npk)
@@ -54,21 +53,20 @@ def pan_tompkins(ecg: np.ndarray, fs: float) -> np.ndarray:
         return np.max(np.abs(deriv[max(p - w, 0): p + 1]))
 
     beats: list[int] = []
-    rr: list[int] = []              # recent beat-to-beat intervals (samples)
+    rr: list[int] = []              # recent beat-to-beat intervals 
 
     for p in candidates:
         height = mwi[p]
         if height <= threshold():
-            npk = 0.125 * height + 0.875 * npk          # it's noise: update noise level
+            npk = 0.125 * height + 0.875 * npk          # update noise level
             continue
 
-        # T-wave check: close to the previous beat and much less steep -> T wave
+        # T-wave check: close to the previous beat and much less steep
         if beats and p - beats[-1] < t_window and max_slope(p) < 0.5 * max_slope(beats[-1]):
             npk = 0.125 * height + 0.875 * npk
             continue
 
-        # Search-back: if the gap since the last beat is unusually long,
-        # a beat was probably missed. Look again with half the threshold.
+        # Search-back
         if beats and len(rr) >= 2:
             rr_avg = np.mean(rr[-8:])
             if p - beats[-1] > 1.66 * rr_avg:
@@ -84,12 +82,9 @@ def pan_tompkins(ecg: np.ndarray, fs: float) -> np.ndarray:
         if beats:
             rr.append(p - beats[-1])
         beats.append(int(p))
-        spk = 0.125 * height + 0.875 * spk                # it's a beat: update signal level
+        spk = 0.125 * height + 0.875 * spk                # update signal level
 
     # Step 6: exact R peak = largest deflection of the ECG near each detection.
-    # Measured from the local median so that negative (e.g. V) beats also work.
-    # The window reaches further back because wide beats (e.g. V) put their
-    # integrated-signal bump slightly after the R peak.
     before, after = int(SEARCH_BEFORE_S * fs), int(SEARCH_AFTER_S * fs)
     r_peaks = []
     for p in beats:

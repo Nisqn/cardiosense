@@ -10,7 +10,6 @@ FS = 360
 
 
 def ecg_with_beats(beats, widths):
-    """Gaussian 'QRS' spikes of the given widths (in samples) at the given positions."""
     k = np.arange(beats[-1] + FS)
     x = np.zeros(len(k))
     for b, w in zip(beats, widths):

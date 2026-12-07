@@ -14,15 +14,13 @@ from dataclasses import dataclass
 
 import numpy as np
 
-# Annotation symbols that are real heartbeats. Everything else in MIT-BIH
-# ("+" rhythm change, "~" noise, "|" artifact, "x" blocked P wave, ...) is not a beat.
 BEAT_SYMBOLS = set("NLRBAaJSVrFejnE/fQ?")
 
 TOLERANCE_S = 0.15
 
 
 def beat_annotations(samples: np.ndarray, symbols: np.ndarray) -> np.ndarray:
-    """Keep only the annotations that are heartbeats."""
+    """annotations that are heartbeats"""
     keep = np.array([s in BEAT_SYMBOLS for s in symbols], dtype=bool)
     return samples[keep]
 
@@ -32,7 +30,7 @@ class MatchResult:
     tp: int
     fp: int
     fn: int
-    tp_idx: np.ndarray   # sample positions of each category, for plotting
+    tp_idx: np.ndarray   
     fp_idx: np.ndarray
     fn_idx: np.ndarray
 
@@ -47,16 +45,15 @@ class MatchResult:
 
 def match_beats(detected: np.ndarray, reference: np.ndarray, fs: float,
                 tolerance_s: float = TOLERANCE_S) -> MatchResult:
-    """Pair each reference beat with the nearest unused detection within tolerance."""
     detected = np.sort(detected)
     tol = tolerance_s * fs
     used = np.zeros(len(detected), dtype=bool)
     tp_idx, fn_idx = [], []
 
     for r in np.sort(reference):
-        i = np.searchsorted(detected, r)           # where r would be inserted
+        i = np.searchsorted(detected, r)           
         best, best_dist = None, tol + 1
-        for j in (i - 1, i):                       # nearest detections left and right
+        for j in (i - 1, i):                       
             if 0 <= j < len(detected) and not used[j]:
                 d = abs(detected[j] - r)
                 if d <= tol and d < best_dist:
